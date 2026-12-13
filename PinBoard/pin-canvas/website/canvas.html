@@ -289,6 +289,107 @@
     padding: 6px 2px;
   }
 
+  /* Pinterest import panel — a simple modal, since importing boards is an
+     occasional action, not something that needs its own permanent toolbar
+     real estate */
+  #pinterestPanel[hidden] { display: none; }
+  #pinterestPanel {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #pinterestPanelInner {
+    position: relative;
+    width: min(420px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 26px 24px 22px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  #pinterestPanelInner h2 {
+    color: var(--card-title);
+    font-size: 18px;
+    margin: 0 0 12px;
+  }
+  #pinterestClose {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: none;
+    border: none;
+    color: var(--card-sub);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+  }
+  .pinterestNote {
+    color: var(--card-sub);
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 0 0 16px;
+  }
+  .pinterestNote a { color: var(--blue); }
+  #pinterestToken {
+    width: 100%;
+    box-sizing: border-box;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid #2a2a33;
+    color: var(--card-title);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .pinterestRemember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--card-sub);
+    font-size: 12px;
+    margin-bottom: 14px;
+    cursor: pointer;
+  }
+  #pinterestLoadBtn { width: 100%; justify-content: center; }
+  #pinterestStatus {
+    font-size: 12px;
+    color: var(--card-sub);
+    margin-top: 12px;
+    min-height: 16px;
+  }
+  #pinterestStatus.error { color: var(--pink); }
+  #pinterestBoards {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+  .pinterestBoard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: rgba(255,255,255,0.05);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--card-title);
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .pinterestBoard:hover { background: rgba(255,255,255,0.1); }
+  .pinterestBoard .count { color: var(--card-sub); font-size: 12px; flex-shrink: 0; }
+
   /* a quiet strip pinned to the bottom of the canvas — the toolbar is
      all action, so this is the one place the app points back to the
      rest of the site and the privacy policy */
@@ -325,11 +426,30 @@
   <button class="toolbtn primary" id="uploadBtn" type="button">+ Upload</button>
   <input type="file" id="fileInput" accept="image/*" multiple hidden />
   <button class="toolbtn ghost" id="fitBtn" type="button">⤢ Fit</button>
+  <button class="toolbtn ghost" id="pinterestBtn" type="button">Pinterest</button>
   <a class="toolbtn ghost" id="addLink" href="../cloud-moodboard/add.html">Add from phone</a>
   <button class="toolbtn ghost" id="clearBtn" type="button">Clear</button>
   <div id="syncBadge"><span class="led"></span><span id="syncText">Connecting…</span></div>
 </div>
 <div id="status"></div>
+
+<div id="pinterestPanel" hidden>
+  <div id="pinterestPanelInner">
+    <button id="pinterestClose" type="button" aria-label="Close">×</button>
+    <h2>Import from Pinterest</h2>
+    <p class="pinterestNote">
+      Paste a Pinterest API access token (from your
+      <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener noreferrer">developer app's "Generate access tokens" page</a>)
+      to pull in your own boards. The token is used only to call Pinterest's API directly from
+      this page — it is never sent anywhere else, and is not saved unless you check the box below.
+    </p>
+    <input type="password" id="pinterestToken" placeholder="pina_... access token" autocomplete="off" />
+    <label class="pinterestRemember"><input type="checkbox" id="pinterestRemember" /> Remember this token on this device</label>
+    <button class="toolbtn primary" id="pinterestLoadBtn" type="button">Load my boards</button>
+    <div id="pinterestStatus"></div>
+    <div id="pinterestBoards"></div>
+  </div>
+</div>
 
 <footer id="pageFooter">
   <a href="./index.html">Home</a>
@@ -361,6 +481,14 @@
   const syncBadge = document.getElementById('syncBadge');
   const syncText = document.getElementById('syncText');
   const toolbarWrap = document.getElementById('toolbarWrap');
+  const pinterestBtn = document.getElementById('pinterestBtn');
+  const pinterestPanel = document.getElementById('pinterestPanel');
+  const pinterestClose = document.getElementById('pinterestClose');
+  const pinterestToken = document.getElementById('pinterestToken');
+  const pinterestRemember = document.getElementById('pinterestRemember');
+  const pinterestLoadBtn = document.getElementById('pinterestLoadBtn');
+  const pinterestStatus = document.getElementById('pinterestStatus');
+  const pinterestBoards = document.getElementById('pinterestBoards');
 
   // ---- view-only local state: where you're panned to. A per-device
   // convenience, not board data, so it stays in localStorage rather than
@@ -776,6 +904,159 @@
       expanded: false,
       createdAt: serverTimestamp()
     });
+  }
+
+  // ---- Pinterest import (read-only, limited-scope access token) ----
+  // This calls Pinterest's own v5 API directly from the browser using a
+  // token the person generates themselves on Pinterest's developer site
+  // (boards:read + pins:read is enough). There's no backend here, so the
+  // token never leaves this page except to talk to api.pinterest.com —
+  // it's kept in memory only, and in localStorage solely if the person
+  // opts in via the checkbox. It is NEVER written into this file or any
+  // committed source — pasting it into source control would publish it
+  // to anyone who views the page or the repo.
+  const PINTEREST_TOKEN_KEY = 'pin-canvas-pinterest-token';
+
+  function loadSavedPinterestToken() {
+    try { return localStorage.getItem(PINTEREST_TOKEN_KEY) || ''; }
+    catch { return ''; }
+  }
+  function savePinterestToken(token) {
+    try {
+      if (token) localStorage.setItem(PINTEREST_TOKEN_KEY, token);
+      else localStorage.removeItem(PINTEREST_TOKEN_KEY);
+    } catch { /* ignore */ }
+  }
+
+  function openPinterestPanel() {
+    const saved = loadSavedPinterestToken();
+    if (saved) {
+      pinterestToken.value = saved;
+      pinterestRemember.checked = true;
+    }
+    pinterestBoards.innerHTML = '';
+    pinterestStatus.textContent = '';
+    pinterestStatus.classList.remove('error');
+    pinterestPanel.hidden = false;
+  }
+  function closePinterestPanel() {
+    pinterestPanel.hidden = true;
+  }
+  pinterestBtn.addEventListener('click', openPinterestPanel);
+  pinterestClose.addEventListener('click', closePinterestPanel);
+  pinterestPanel.addEventListener('click', (e) => {
+    if (e.target === pinterestPanel) closePinterestPanel();
+  });
+
+  function setPinterestStatus(msg, isError) {
+    pinterestStatus.textContent = msg || '';
+    pinterestStatus.classList.toggle('error', Boolean(isError));
+  }
+
+  async function pinterestFetch(path, token) {
+    const res = await fetch(`https://api.pinterest.com/v5/${path}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).message || ''; } catch { /* ignore */ }
+      throw new Error(`Pinterest returned ${res.status}${detail ? ' — ' + detail : ''}`);
+    }
+    return res.json();
+  }
+
+  pinterestLoadBtn.addEventListener('click', async () => {
+    const token = pinterestToken.value.trim();
+    if (!token) {
+      setPinterestStatus('Paste an access token first.', true);
+      return;
+    }
+    savePinterestToken(pinterestRemember.checked ? token : '');
+    pinterestBoards.innerHTML = '';
+    setPinterestStatus('Loading your boards…');
+    try {
+      const data = await pinterestFetch('boards?page_size=100', token);
+      const boards = data.items || [];
+      if (!boards.length) {
+        setPinterestStatus('No boards found on this account.');
+        return;
+      }
+      setPinterestStatus(`${boards.length} board${boards.length === 1 ? '' : 's'} — pick one to import.`);
+      boards.forEach((board) => {
+        const btn = document.createElement('button');
+        btn.className = 'pinterestBoard';
+        btn.type = 'button';
+        const label = document.createElement('span');
+        label.textContent = board.name || '(untitled board)';
+        const count = document.createElement('span');
+        count.className = 'count';
+        count.textContent = typeof board.pin_count === 'number' ? `${board.pin_count} pins` : '';
+        btn.appendChild(label);
+        btn.appendChild(count);
+        btn.addEventListener('click', () => importPinterestBoard(board, token));
+        pinterestBoards.appendChild(btn);
+      });
+    } catch (err) {
+      setPinterestStatus(
+        err.message && err.message.includes('Pinterest returned')
+          ? err.message
+          : 'Could not reach Pinterest directly from the browser — the token may be invalid/expired, or this call needs a small backend proxy. Try a fresh token first.',
+        true
+      );
+    }
+  });
+
+  function pickPinImage(pin) {
+    const images = pin.media && pin.media.images;
+    if (!images) return '';
+    for (const key of ['600x', '400x300', '1200x', 'originals', '150x150']) {
+      if (images[key] && images[key].url) return images[key].url;
+    }
+    const first = Object.values(images)[0];
+    return (first && first.url) || '';
+  }
+
+  async function importPinterestBoard(board, token) {
+    setPinterestStatus(`Importing pins from "${board.name}"…`);
+    pinterestBoards.querySelectorAll('.pinterestBoard').forEach((b) => (b.disabled = true));
+    try {
+      const data = await pinterestFetch(`boards/${board.id}/pins?page_size=100`, token);
+      const pins = data.items || [];
+      const rect = viewport.getBoundingClientRect();
+      const originX = (rect.width / 2 - transform.x) / transform.scale;
+      const originY = (rect.height / 2 - transform.y) / transform.scale;
+      const cols = Math.max(1, Math.ceil(Math.sqrt(pins.length)));
+      const spacingX = DEFAULT_WIDTH + 40;
+      const spacingY = DEFAULT_HEIGHT + 40;
+      let added = 0, skipped = 0;
+      for (let i = 0; i < pins.length; i++) {
+        const pin = pins[i];
+        const image = pickPinImage(pin);
+        if (!image) { skipped++; continue; }
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const worldX = originX + (col - cols / 2) * spacingX;
+        const worldY = originY + row * spacingY;
+        await ready;
+        await addDoc(collection(db, 'pins'), {
+          url: pin.link || `https://www.pinterest.com/pin/${pin.id}/`,
+          title: pin.title || pin.description || '(untitled pin)',
+          image,
+          x: Math.round(worldX),
+          y: Math.round(worldY),
+          width: DEFAULT_WIDTH,
+          height: DEFAULT_HEIGHT,
+          expanded: false,
+          createdAt: serverTimestamp()
+        });
+        added++;
+      }
+      setPinterestStatus(`Imported ${added} pin${added === 1 ? '' : 's'}${skipped ? ` (${skipped} skipped — no image)` : ''}.`);
+      setTimeout(closePinterestPanel, 1200);
+    } catch (err) {
+      setPinterestStatus(err.message || 'Could not import that board.', true);
+      pinterestBoards.querySelectorAll('.pinterestBoard').forEach((b) => (b.disabled = false));
+    }
   }
 
   viewport.addEventListener('dragover', (e) => {

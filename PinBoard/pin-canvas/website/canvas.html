@@ -217,6 +217,15 @@
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
 
+  .brandMark {
+    display: flex;
+    align-items: center;
+  }
+  .brandMark img {
+    border-radius: 7px;
+    display: block;
+  }
+
   .toolbtn {
     display: inline-flex;
     align-items: center;
@@ -312,6 +321,7 @@
 </div>
 
 <div id="toolbarWrap">
+  <a href="./index.html" class="brandMark"><img src="./images/favicon-32.png" alt="Pin Canvas" width="30" height="30" /></a>
   <button class="toolbtn primary" id="uploadBtn" type="button">+ Upload</button>
   <input type="file" id="fileInput" accept="image/*" multiple hidden />
   <button class="toolbtn ghost" id="fitBtn" type="button">⤢ Fit</button>

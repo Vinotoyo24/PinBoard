@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Pin Canvas** is a personal, single-developer project built by Savino Grieg C. Villamayor. It's an infinite, pannable, zoomable canvas for collecting images — either your own Pinterest pins (once Pinterest access is approved) or images you add directly, by pasting a link, dragging an image in, or uploading a file. This policy explains what each part of Pin Canvas accesses and how that data is used.
+**Pin Canvas** is a personal, single-developer project. It's an infinite, pannable, zoomable canvas for collecting images — either your own Pinterest pins (once Pinterest access is approved) or images you add directly, by pasting a link, dragging an image in, or uploading a file. This policy explains what each part of Pin Canvas accesses and how that data is used.
 
 _Last updated: 2026-12-13_
 
@@ -36,4 +36,4 @@ You can revoke Pin Canvas's access to your Pinterest account at any time from yo
 
 ## Changes to this policy and contact
 
-This policy may be updated as the app develops; the date at the top of this page reflects the latest revision. For questions about this policy or your data, contact as developersavino08@gmail.com.
+This policy may be updated as the app develops; the date at the top of this page reflects the latest revision. For questions about this policy or your data, contact the developer at **developersavino08@gmail.com**.

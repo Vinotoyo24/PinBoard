@@ -185,31 +185,24 @@
     window.history.replaceState({}, '', window.location.pathname);
   })();
 
-  // A free microlink.io API key — 25 requests/day, dedicated to this app
-  // rather than shared across every anonymous caller of the public
-  // endpoint (which is capped much lower, ~5/day, and shared with
-  // strangers). This key has to live here since add.html has no backend
-  // of its own to hide it behind; it's a free-tier key, so the worst case
-  // of someone else finding and reusing it is a shared daily quota, not a
-  // real security risk. Requests with a key MUST go to the pro.microlink.io
-  // endpoint — sending it to api.microlink.io is rejected outright.
-  const MICROLINK_API_KEY = 'gRpi6jcqdX2SgBNeQY0vFasWDfbrXvL79w5MV6Oi';
-
-  // Even with a key, a burst of adds (or microlink's 2-concurrent-request
-  // cap) can still return HTTP 429. One retry after a short pause clears
-  // most of those; if it's still rate-limited after that, it's more likely
-  // the whole day's 25-request quota is used up, so say so plainly instead
-  // of a generic "failed to fetch" message.
+  // NOTE: microlink's authenticated (pro.microlink.io + x-api-key) endpoint
+  // is meant to be called from a backend, not directly from a browser page
+  // like this one — their own docs warn against attaching the key in
+  // client-side code, and in practice the request gets blocked before it
+  // even reaches their server (quota stayed at 0 when this was tried).
+  // Back to the free, unauthenticated endpoint, which is the one actually
+  // built for direct browser use. Lower quota (~5/day, shared), but it
+  // works reliably without a backend of our own.
   async function fetchPreview(url, attempt = 1) {
-    const endpoint = `https://pro.microlink.io/?url=${encodeURIComponent(url)}&palette=false`;
-    const res = await fetch(endpoint, { headers: { 'x-api-key': MICROLINK_API_KEY } });
+    const endpoint = `https://api.microlink.io/?url=${encodeURIComponent(url)}&palette=false`;
+    const res = await fetch(endpoint);
     if (res.status === 429) {
       if (attempt < 2) {
         setStatus('Preview service is busy — retrying in a few seconds…');
         await new Promise((r) => setTimeout(r, 2500));
         return fetchPreview(url, attempt + 1);
       }
-      throw new Error('Hit the preview service’s daily request limit (25/day on the free key). It resets at midnight UTC — add this link anyway below, or try again later.');
+      throw new Error('Preview service is rate-limited right now (too many requests). Wait a bit and try again, or add this link anyway below.');
     }
     if (!res.ok) throw new Error(`Preview service returned ${res.status}`);
     const json = await res.json();

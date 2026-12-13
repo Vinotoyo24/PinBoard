@@ -38,6 +38,6 @@ You can revoke Pin Canvas's access to your Pinterest account at any time from yo
 
 This policy may be updated as the app develops; the date at the top of this page reflects the latest revision. For questions about this policy or your data, contact Savino Grieg C. Villamayor at **DeveloperSavino08@gmail.com**.
 
-## Links
-Viewer : https://vinotoyo24.github.io/PinBoard/PinBoard/viewer.html
-Import : https://vinotoyo24.github.io/PinBoard/PinBoard/add.html
+## Link
+Viewer : https://vinotoyo24.github.io/PinBoard/PinBoard/pin-canvas/cloud-moodboard/viewer.html
+Import : https://vinotoyo24.github.io/PinBoard/PinBoard/pin-canvas/cloud-moodboard/add.html

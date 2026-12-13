@@ -239,16 +239,33 @@
 
     try {
       await ready; // make sure we're signed in before writing to Firestore
-      const preview = await fetchPreview(normalized);
-      let image = preview.image;
-      if (!image) {
-        const manualImage = prompt('No image was found automatically. Paste a direct image URL to use instead (or Cancel to skip):');
-        if (!manualImage) {
-          setStatus('No image available for that link.', 'error');
+
+      // The preview service (microlink) is a free third-party API and can
+      // be rate-limited for stretches at a time, independent of how long
+      // you wait between tries. Don't let that block saving the link
+      // itself — fall back to adding it with a placeholder, which can
+      // always be fixed up later from the viewer.
+      let preview;
+      try {
+        preview = await fetchPreview(normalized);
+      } catch (previewErr) {
+        console.warn('Preview fetch failed, offering fallback:', previewErr);
+        const wantsFallback = confirm(
+          (previewErr.message || 'Could not fetch a preview for that link.') +
+          '\n\nAdd it anyway without a preview image? You can fix the image later from the viewer.'
+        );
+        if (!wantsFallback) {
+          setStatus(previewErr.message || 'Not added.', 'error');
           addBtn.disabled = false;
           return;
         }
-        image = manualImage.trim();
+        preview = { title: normalized, image: '' };
+      }
+
+      let image = preview.image;
+      if (!image) {
+        const manualImage = prompt('No image was found automatically. Paste a direct image URL to use instead (or Cancel to skip):');
+        image = manualImage ? manualImage.trim() : '';
       }
 
       const pos = randomScatter();

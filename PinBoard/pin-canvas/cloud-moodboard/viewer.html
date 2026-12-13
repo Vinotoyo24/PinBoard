@@ -512,7 +512,6 @@
     imgWrap.className = 'imgwrap';
     imgWrap.style.height = card.height + 'px';
     const img = document.createElement('img');
-    img.src = card.image || '';
     img.alt = card.title || '';
     img.draggable = false;
     // NOTE: deliberately no loading="lazy" here — cards live inside a
@@ -522,6 +521,16 @@
     // Eager loading costs a bit more bandwidth up front but means every
     // pin actually appears.
     img.onerror = () => imgWrap.classList.add('broken');
+    // A pin with no image at all (added while the preview service was
+    // down) has no URL to load. Setting img.src = '' is its own bug: an
+    // empty src makes the browser re-request the current page as an
+    // "image", which doesn't error cleanly. Skip the request and go
+    // straight to the broken-placeholder state instead.
+    if (card.image) {
+      img.src = card.image;
+    } else {
+      imgWrap.classList.add('broken');
+    }
     imgWrap.appendChild(img);
     el.appendChild(imgWrap);
 
@@ -613,7 +622,12 @@
     const img = imgWrap.querySelector('img');
     if (img && img.src !== card.image) {
       imgWrap.classList.remove('broken');
-      img.src = card.image || '';
+      if (card.image) {
+        img.src = card.image;
+      } else {
+        img.removeAttribute('src');
+        imgWrap.classList.add('broken');
+      }
     }
     const titleEl = el.querySelector('.title');
     if (titleEl) titleEl.textContent = card.title || '(untitled)';

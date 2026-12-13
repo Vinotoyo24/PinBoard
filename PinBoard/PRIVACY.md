@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Pin Canvas** is a personal, single-developer project built by Savino Grieg C. Villamayor. It lets a signed-in Pinterest user view their own board's pins on a pannable, zoomable infinite canvas instead of Pinterest's standard grid layout. This policy explains what data the app accesses and how it is used.
+**Pin Canvas** is a personal, single-developer project built by Me. It lets a signed-in Pinterest user view their own board's pins on a pannable, zoomable infinite canvas instead of Pinterest's standard grid layout. This policy explains what data the app accesses and how it is used.
 
 _Last updated: 2026-12-13_
 

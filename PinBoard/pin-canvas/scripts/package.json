@@ -1,0 +1,9 @@
+{
+  "name": "pin-canvas-scripts",
+  "private": true,
+  "type": "module",
+  "description": "Local-only helper scripts for Pin Canvas. Not part of the deployed site.",
+  "dependencies": {
+    "firebase": "^10.14.1"
+  }
+}

@@ -443,6 +443,13 @@
       to pull in your own boards. The token is used only to call Pinterest's API directly from
       this page — it is never sent anywhere else, and is not saved unless you check the box below.
     </p>
+    <p class="pinterestNote">
+      <strong>Heads up:</strong> Pinterest's API blocks direct calls from any browser (not just this
+      site), so this will likely fail with a CORS error below. If it does, use the
+      <code>scripts/pinterest-import.mjs</code> script instead — run it from a terminal on your own
+      computer (<code>npm install</code> once, then <code>node pinterest-import.mjs</code>), where
+      that restriction doesn't apply. It imports into this same shared board.
+    </p>
     <input type="password" id="pinterestToken" placeholder="pina_... access token" autocomplete="off" />
     <label class="pinterestRemember"><input type="checkbox" id="pinterestRemember" /> Remember this token on this device</label>
     <button class="toolbtn primary" id="pinterestLoadBtn" type="button">Load my boards</button>

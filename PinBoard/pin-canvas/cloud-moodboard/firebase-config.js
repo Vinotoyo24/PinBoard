@@ -16,12 +16,12 @@ import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/1
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
-  apiKey: 'PASTE_YOUR_API_KEY_HERE',
-  authDomain: 'PASTE_YOUR_PROJECT_ID.firebaseapp.com',
-  projectId: 'PASTE_YOUR_PROJECT_ID',
-  storageBucket: 'PASTE_YOUR_PROJECT_ID.appspot.com',
-  messagingSenderId: 'PASTE_YOUR_SENDER_ID',
-  appId: 'PASTE_YOUR_APP_ID'
+  apiKey: 'AIzaSyCqYYsEM2t68FKSUX5M82COcEuSSrt0sjE',
+  authDomain: 'pinboardbase.firebaseapp.com',
+  projectId: 'pinboardbase',
+  storageBucket: 'pinboardbase.firebasestorage.app',
+  messagingSenderId: '315658518570',
+  appId: '1:315658518570:web:582b32fb39658e43dd0353'
 };
 
 export const app = initializeApp(firebaseConfig);

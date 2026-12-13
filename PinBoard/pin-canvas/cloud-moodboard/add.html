@@ -182,10 +182,15 @@
   // the add page doesn't know where the viewer's camera currently is (it's
   // a different device), so new pins just scatter loosely near the origin
   // — easy enough to drag into place once you're looking at the board.
+  // The scatter deliberately starts well to the right of x=0: the
+  // viewer's toolbar sits fixed in the top-left corner of the canvas, so
+  // a pin landing underneath it would be stuck (visually hidden and
+  // unreachable to drag) until the toolbar was collapsed or the canvas
+  // panned — starting past that corner avoids the problem entirely.
   function randomScatter() {
     return {
-      x: Math.round(Math.random() * 900 - 150),
-      y: Math.round(Math.random() * 700 - 150)
+      x: Math.round(340 + Math.random() * 900),
+      y: Math.round(60 + Math.random() * 700)
     };
   }
 

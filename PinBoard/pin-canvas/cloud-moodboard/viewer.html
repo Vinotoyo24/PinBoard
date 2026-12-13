@@ -86,6 +86,25 @@
     display: block;
     background: #0c0d11;
     object-fit: cover;
+    /* iOS treats a bare <img> as draggable/"callout-able" on its own,
+       which hijacks the same touch gesture our pointer-based card drag
+       needs — this is the main reason pins couldn't be moved on iPad */
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+  .card .imgwrap.broken {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1a1c22;
+  }
+  .card .imgwrap.broken img { display: none; }
+  .card .imgwrap.broken::after {
+    content: '⚠ image unavailable';
+    color: #9aa0ab;
+    font-size: 11px;
+    text-align: center;
+    padding: 0 10px;
   }
   .card .meta {
     display: none;
@@ -189,8 +208,47 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    width: 280px;
+    /* never wider than the viewport minus margins — on a narrow iPad
+       split-view this is what stops the toolbar from eating the whole
+       screen and hiding every pin underneath it */
+    width: min(280px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
   }
+
+  /* a small always-visible toggle, so the full panel (pills, status,
+     help text) can be tucked away to free up the canvas — the main fix
+     for "too many tabs/buttons on screen" on a skinny window */
+  #toolbarToggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    background: #5b7c8d;
+    color: #eef2f5;
+    border: none;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #toolbarToggle .led {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6b7280;
+    flex-shrink: 0;
+  }
+  #toolbarToggle .led.live { background: #4ade80; }
+  #toolbarToggle .led.error { background: #ef4444; }
+
+  #toolbarPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #toolbarPanel.collapsed { display: none; }
 
   .pill {
     display: inline-flex;
@@ -274,25 +332,32 @@
 </div>
 
 <div id="toolbarWrap">
-  <button class="pill" id="connectBtn" type="button">
-    <span>connect to</span>
-    <span class="dot">P</span>
+  <button id="toolbarToggle" type="button">
+    <span class="led" id="toggleLed"></span>
+    <span id="toggleLabel">Menu</span>
   </button>
 
-  <button class="pill" id="themeBtn" type="button">
-    <span id="themeLabel">dark mode</span>
-    <span class="dot" id="themeDot">🌙</span>
-  </button>
+  <div id="toolbarPanel">
+    <button class="pill" id="connectBtn" type="button">
+      <span>connect to</span>
+      <span class="dot">P</span>
+    </button>
 
-  <a class="pill" id="addLink" href="./add.html">
-    <span>add a pin</span>
-    <span class="dot">+</span>
-  </a>
+    <button class="pill" id="themeBtn" type="button">
+      <span id="themeLabel">dark mode</span>
+      <span class="dot" id="themeDot">🌙</span>
+    </button>
 
-  <div id="syncBadge"><span class="led"></span><span id="syncText">Connecting…</span></div>
-  <div id="status"></div>
-  <button id="clearBtn" type="button">Clear board</button>
-  <div id="helpText">Scroll or pinch to zoom · drag background to pan · tap a card to select, drag its corners to resize</div>
+    <a class="pill" id="addLink" href="./add.html">
+      <span>add a pin</span>
+      <span class="dot">+</span>
+    </a>
+
+    <div id="syncBadge"><span class="led"></span><span id="syncText">Connecting…</span></div>
+    <div id="status"></div>
+    <button id="clearBtn" type="button">Clear board</button>
+    <div id="helpText">Scroll or pinch to zoom · drag background to pan · tap a card to select, drag its corners to resize</div>
+  </div>
 </div>
 
 <script type="module">
@@ -319,12 +384,40 @@
   const themeDot = document.getElementById('themeDot');
   const syncBadge = document.getElementById('syncBadge');
   const syncText = document.getElementById('syncText');
+  const toolbarToggle = document.getElementById('toolbarToggle');
+  const toolbarPanel = document.getElementById('toolbarPanel');
+  const toggleLed = document.getElementById('toggleLed');
+  const toggleLabel = document.getElementById('toggleLabel');
 
-  // ---- view-only local state: where you're panned to, and your theme.
-  // These are per-device conveniences, not board data, so they stay in
-  // localStorage rather than syncing through Firestore. ----
+  // ---- view-only local state: where you're panned to, your theme, and
+  // whether the toolbar panel is tucked away. These are per-device
+  // conveniences, not board data, so they stay in localStorage rather
+  // than syncing through Firestore. ----
   let transform = { x: 0, y: 0, scale: 1 };
   let selectedId = null;
+
+  // the toolbar starts collapsed on a narrow screen (an iPad in a skinny
+  // split-view, or a phone) so it doesn't eat most of the visible canvas —
+  // but once you've toggled it yourself, your choice sticks on reload.
+  function loadToolbarCollapsed() {
+    try {
+      const raw = localStorage.getItem('mood-viewer-toolbar-collapsed');
+      if (raw !== null) return raw === '1';
+    } catch { /* ignore */ }
+    return window.matchMedia('(max-width: 600px)').matches;
+  }
+  function saveToolbarCollapsed(collapsed) {
+    try { localStorage.setItem('mood-viewer-toolbar-collapsed', collapsed ? '1' : '0'); } catch { /* ignore */ }
+  }
+  function setToolbarCollapsed(collapsed) {
+    toolbarPanel.classList.toggle('collapsed', collapsed);
+    toggleLabel.textContent = collapsed ? 'Menu' : 'Hide menu';
+  }
+  toolbarToggle.addEventListener('click', () => {
+    const collapsed = !toolbarPanel.classList.contains('collapsed');
+    setToolbarCollapsed(collapsed);
+    saveToolbarCollapsed(collapsed);
+  });
 
   function loadTransform() {
     try {
@@ -421,7 +514,14 @@
     const img = document.createElement('img');
     img.src = card.image || '';
     img.alt = card.title || '';
-    img.loading = 'lazy';
+    img.draggable = false;
+    // NOTE: deliberately no loading="lazy" here — cards live inside a
+    // CSS-transformed (panned/scaled) container, and browsers can
+    // mis-judge which lazily-loaded images are "in view" through a
+    // transform, so some pins would just never trigger their own load.
+    // Eager loading costs a bit more bandwidth up front but means every
+    // pin actually appears.
+    img.onerror = () => imgWrap.classList.add('broken');
     imgWrap.appendChild(img);
     el.appendChild(imgWrap);
 
@@ -511,7 +611,10 @@
     el.classList.toggle('expanded', card.expanded);
 
     const img = imgWrap.querySelector('img');
-    if (img && img.src !== card.image) img.src = card.image || '';
+    if (img && img.src !== card.image) {
+      imgWrap.classList.remove('broken');
+      img.src = card.image || '';
+    }
     const titleEl = el.querySelector('.title');
     if (titleEl) titleEl.textContent = card.title || '(untitled)';
     const linkEl = el.querySelector('a.source');
@@ -771,32 +874,41 @@
     if (e.key === 'Escape') selectCard(null);
   });
 
+  // keeps the full status badge (inside the panel) and the compact LED
+  // on the always-visible toggle button in agreement, so collapsing the
+  // panel never hides whether you're actually connected
+  function setSyncState(kind, text) {
+    syncBadge.classList.remove('live', 'error');
+    toggleLed.classList.remove('live', 'error');
+    if (kind) {
+      syncBadge.classList.add(kind);
+      toggleLed.classList.add(kind);
+    }
+    syncText.textContent = text;
+  }
+
   // ---- init ----
   applyTheme(loadTheme());
   loadTransform();
   applyWorldTransform();
+  setToolbarCollapsed(loadToolbarCollapsed());
 
   ready
     .then(() => {
       onSnapshot(
         collection(db, 'pins'),
         (snap) => {
-          syncBadge.classList.remove('error');
-          syncBadge.classList.add('live');
-          syncText.textContent = snap.empty ? 'Live — board is empty' : 'Live';
+          setSyncState('live', snap.empty ? 'Live — board is empty' : 'Live');
           syncCards(snap);
         },
         (err) => {
-          syncBadge.classList.remove('live');
-          syncBadge.classList.add('error');
-          syncText.textContent = 'Sync error';
+          setSyncState('error', 'Sync error');
           setStatus('Lost connection to the shared board: ' + err.message, true);
         }
       );
     })
     .catch((err) => {
-      syncBadge.classList.add('error');
-      syncText.textContent = 'Sign-in failed';
+      setSyncState('error', 'Sign-in failed');
       setStatus('Could not sign in to Firebase: ' + err.message, true);
     });
 </script>

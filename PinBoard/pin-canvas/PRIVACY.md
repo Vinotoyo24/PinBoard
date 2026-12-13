@@ -36,4 +36,4 @@ You can revoke Pin Canvas's access to your Pinterest account at any time from yo
 
 ## Changes to this policy and contact
 
-This policy may be updated as the app develops; the date at the top of this page reflects the latest revision. For questions about this policy or your data, contact Savino Grieg C. Villamayor at **[your contact email]**.
+This policy may be updated as the app develops; the date at the top of this page reflects the latest revision. For questions about this policy or your data, contact as developersavino08@gmail.com.

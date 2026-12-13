@@ -348,6 +348,11 @@
       <span class="dot" id="themeDot">🌙</span>
     </button>
 
+    <button class="pill" id="fitBtn" type="button">
+      <span>fit to screen</span>
+      <span class="dot">⤢</span>
+    </button>
+
     <a class="pill" id="addLink" href="./add.html">
       <span>add a pin</span>
       <span class="dot">+</span>
@@ -382,8 +387,10 @@
   const themeBtn = document.getElementById('themeBtn');
   const themeLabel = document.getElementById('themeLabel');
   const themeDot = document.getElementById('themeDot');
+  const fitBtn = document.getElementById('fitBtn');
   const syncBadge = document.getElementById('syncBadge');
   const syncText = document.getElementById('syncText');
+  const toolbarWrap = document.getElementById('toolbarWrap');
   const toolbarToggle = document.getElementById('toolbarToggle');
   const toolbarPanel = document.getElementById('toolbarPanel');
   const toggleLed = document.getElementById('toggleLed');
@@ -467,6 +474,64 @@
     grid.style.backgroundSize = `${size}px ${size}px`;
     grid.style.backgroundPosition = `${transform.x}px ${transform.y}px`;
   }
+
+  // Zooms/pans so every current pin is visible at once — handy after
+  // adding pins from your phone (which scatters them near a fixed spot,
+  // not wherever you're currently looking) or whenever you've panned off
+  // somewhere and lost track of the board.
+  function fitToScreen() {
+    if (cardEls.size === 0) {
+      setStatus('No pins to fit yet — add one first.');
+      return;
+    }
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    cardEls.forEach(({ card }) => {
+      minX = Math.min(minX, card.x);
+      minY = Math.min(minY, card.y);
+      maxX = Math.max(maxX, card.x + card.width);
+      maxY = Math.max(maxY, card.y + card.height);
+    });
+
+    const rect = viewport.getBoundingClientRect();
+    const PADDING = 60; // screen-px breathing room around the fitted pins
+
+    // The toolbar floats fixed over the top-left corner of the canvas. If
+    // fitted pins land centered in the full viewport, some can end up
+    // hidden underneath it (same issue randomScatter() avoids for new
+    // pins). Reserve its on-screen footprint as dead space so the fit
+    // region is whatever's left — the toggle pill alone when collapsed,
+    // the whole panel when expanded.
+    const toolbarRect = toolbarWrap.getBoundingClientRect();
+    const reservedLeft = Math.max(0, (toolbarRect.right - rect.left) + 16);
+    const reservedTop = toolbarPanel.classList.contains('collapsed')
+      ? Math.max(0, (toolbarRect.bottom - rect.top) + 16)
+      : 0; // expanded panel is reserved by width alone (spans near-full height already)
+
+    const fitLeft = Math.min(reservedLeft, rect.width * 0.6);
+    const fitTop = Math.min(reservedTop, rect.height * 0.3);
+    const fitW = Math.max(rect.width - fitLeft, 40);
+    const fitH = Math.max(rect.height - fitTop, 40);
+
+    const bboxW = Math.max(maxX - minX, 1);
+    const bboxH = Math.max(maxY - minY, 1);
+    const availW = Math.max(fitW - PADDING * 2, 40);
+    const availH = Math.max(fitH - PADDING * 2, 40);
+
+    let scale = Math.min(availW / bboxW, availH / bboxH);
+    scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, scale));
+
+    const centerX = (minX + maxX) / 2;
+    const centerY = (minY + maxY) / 2;
+
+    transform.scale = scale;
+    transform.x = fitLeft + fitW / 2 - centerX * scale;
+    transform.y = fitTop + fitH / 2 - centerY * scale;
+
+    applyWorldTransform();
+    saveTransform();
+  }
+  fitBtn.addEventListener('click', fitToScreen);
 
   function selectCard(id) {
     selectedId = id;

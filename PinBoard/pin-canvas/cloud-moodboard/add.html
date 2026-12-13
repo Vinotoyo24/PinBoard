@@ -4,6 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Add to Mood Board</title>
+<link rel="manifest" href="./manifest.json" />
+<meta name="theme-color" content="#e60023" />
+<link rel="icon" href="./icons/icon-192.png" />
+<link rel="apple-touch-icon" href="./icons/icon-192.png" />
 <style>
   * { box-sizing: border-box; }
   html, body {
@@ -152,6 +156,34 @@
     statusEl.classList.toggle('error', kind === 'error');
     statusEl.classList.toggle('ok', kind === 'ok');
   }
+
+  // When this page is opened via the OS share sheet (Android "Share to Add
+  // to Mood Board" from the Pinterest app, etc.), Chrome's share_target
+  // redirects here with the shared title/text/url as query params (see
+  // manifest.json). Apps vary in which field they actually use — some put
+  // the link in `url`, many Android apps put it in `text` (sometimes with
+  // extra words around it) — so pull the first http(s) link out of
+  // whichever fields are present and prefill the input with it.
+  (function prefillFromShare() {
+    const params = new URLSearchParams(window.location.search);
+    const combined = [
+      params.get('shared_url'),
+      params.get('shared_text'),
+      params.get('shared_title')
+    ].filter(Boolean).join(' ');
+    if (!combined) return;
+
+    const match = combined.match(/https?:\/\/\S+/i);
+    const link = match ? match[0] : combined.trim();
+    if (!link) return;
+
+    input.value = link;
+    setStatus('Link received from share — tap Add to confirm.', 'ok');
+
+    // clean the query string out of the address bar so a refresh doesn't
+    // keep re-triggering this
+    window.history.replaceState({}, '', window.location.pathname);
+  })();
 
   // microlink's free tier is rate-limited — a burst of adds (or just bad
   // luck) can return HTTP 429. One retry after a short pause clears most

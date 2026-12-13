@@ -40,6 +40,7 @@
     touch-action: none;
   }
   #viewport.panning { cursor: grabbing; }
+  #viewport.drag-over { outline: 3px dashed #e60023; outline-offset: -3px; }
 
   #grid {
     position: absolute;
@@ -361,14 +362,14 @@
     <div id="syncBadge"><span class="led"></span><span id="syncText">Connecting…</span></div>
     <div id="status"></div>
     <button id="clearBtn" type="button">Clear board</button>
-    <div id="helpText">Scroll or pinch to zoom · drag background to pan · tap a card to select, drag its corners to resize</div>
+    <div id="helpText">Scroll or pinch to zoom · drag background to pan · tap a card to select, drag its corners to resize · drag an image in from another window to drop it on the board</div>
   </div>
 </div>
 
 <script type="module">
   import { ready, db } from './firebase-config.js';
   import {
-    collection, doc, updateDoc, deleteDoc, onSnapshot, getDocs, writeBatch
+    collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, getDocs, writeBatch, serverTimestamp
   } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
   const DEFAULT_WIDTH = 260;
@@ -824,6 +825,92 @@
   }
   viewport.addEventListener('pointerup', endViewportPointer);
   viewport.addEventListener('pointercancel', endViewportPointer);
+
+  // ---- drag an image in from elsewhere (e.g. Pinterest open in a Split
+  // View window next to this one on iPad) straight onto the board ----
+  // Dragging an <img> out of a webpage hands the browser a URL (as
+  // text/uri-list, and usually an <img> tag inside text/html too), not an
+  // actual file — so this reads the dropped URL rather than a Blob. A
+  // genuine local file drag (e.g. from the Photos app) is handled too,
+  // read straight into a data URL.
+  function extractDroppedImageUrl(dt) {
+    const uriList = dt.getData('text/uri-list');
+    if (uriList) {
+      const first = uriList.split('\n').map((s) => s.trim()).find((s) => s && !s.startsWith('#'));
+      if (first) return first;
+    }
+    const html = dt.getData('text/html');
+    if (html) {
+      const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
+      if (match) return match[1];
+    }
+    const text = dt.getData('text/plain');
+    if (text && /^https?:\/\//i.test(text.trim())) return text.trim();
+    return null;
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function addPinAt(image, title, worldX, worldY) {
+    await ready;
+    await addDoc(collection(db, 'pins'), {
+      url: image,
+      title: title || 'Dropped image',
+      image,
+      x: Math.round(worldX - DEFAULT_WIDTH / 2),
+      y: Math.round(worldY - DEFAULT_HEIGHT / 2),
+      width: DEFAULT_WIDTH,
+      height: DEFAULT_HEIGHT,
+      expanded: false,
+      createdAt: serverTimestamp()
+    });
+  }
+
+  viewport.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    viewport.classList.add('drag-over');
+  });
+  viewport.addEventListener('dragleave', (e) => {
+    if (e.target === viewport) viewport.classList.remove('drag-over');
+  });
+  viewport.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    viewport.classList.remove('drag-over');
+
+    const rect = viewport.getBoundingClientRect();
+    const screenX = e.clientX - rect.left;
+    const screenY = e.clientY - rect.top;
+    const worldX = (screenX - transform.x) / transform.scale;
+    const worldY = (screenY - transform.y) / transform.scale;
+
+    try {
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) {
+        const dataUrl = await readFileAsDataUrl(file);
+        await addPinAt(dataUrl, file.name, worldX, worldY);
+        setStatus('Added dropped image.');
+        return;
+      }
+      const url = extractDroppedImageUrl(e.dataTransfer);
+      if (!url) {
+        setStatus('Could not read an image from that — try dragging the image itself.', true);
+        return;
+      }
+      await addPinAt(url, 'Dropped image', worldX, worldY);
+      setStatus('Added dropped image.');
+    } catch (err) {
+      console.error(err);
+      setStatus('Failed to add the dropped image.', true);
+    }
+  });
 
   viewport.addEventListener('wheel', (e) => {
     e.preventDefault();
